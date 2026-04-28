@@ -1,0 +1,8 @@
+.custom-scroll::-webkit-scrollbar {
+  width: 0px;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: #14b8a6;
+  border-radius: 10px;
+}
