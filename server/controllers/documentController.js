@@ -256,3 +256,79 @@ exports.deleteDocument = async (req, res) => {
     });
   }
 };
+
+exports.getClientDashboard = async (
+  req,
+  res
+) => {
+  try {
+
+    const documents =
+      await Document.find({
+        userId: req.user._id,
+      })
+        .sort({ uploadedAt: -1 })
+        .lean();
+
+    // RECENT ACTIVITIES
+    const recentActivities =
+      documents.slice(0, 5);
+
+    // FILED COUNT
+    const filedCount =
+      documents.filter(
+        (doc) => doc.status === "Filed"
+      ).length;
+
+    // PENDING COUNT
+    const pendingCount =
+      documents.filter(
+        (doc) => doc.status === "Pending"
+      ).length;
+
+    // LAST FILING
+    const latestFiled =
+      documents.find(
+        (doc) => doc.status === "Filed"
+      );
+
+    // NEXT DUE DATE LOGIC
+    const today = new Date();
+
+    const currentMonth =
+      today.toLocaleString("default", {
+        month: "long",
+      });
+
+    const nextDueDate =
+      "20 " + currentMonth + " 2026";
+
+    return res.status(200).json({
+      success: true,
+
+      stats: {
+        totalDocuments:
+          documents.length,
+
+        filedCount,
+
+        pendingCount,
+      },
+
+      filingStatus:
+        latestFiled || null,
+
+      nextDueDate,
+
+      recentActivities,
+    });
+
+  } catch (error) {
+
+    return res.status(500).json({
+      success: false,
+      message:
+        "Unable to load dashboard",
+    });
+  }
+};

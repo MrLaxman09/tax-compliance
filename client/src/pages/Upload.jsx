@@ -1,5 +1,7 @@
 import { useState, useRef } from "react";
 import { Upload, File, Trash2, CheckCircle2, AlertCircle } from "lucide-react";
+import toast from "react-hot-toast";
+import API from "../api/api";
 
 const months = [
   "January",
@@ -18,10 +20,11 @@ const months = [
 
 const categories = [
   "GST Documents",
-  "ITR Documents",
-  "TDS Documents",
+  "Purchase Register",
+  "Sales Register",
   "Bank Statements",
-  "Purchase/Sales Registers",
+  "ITR Papers",
+  "TDS Documents",
 ];
 
 // Utility function to format file size
@@ -188,7 +191,12 @@ export default function DocumentUpload() {
       );
     }
 
-    setFiles([...files, ...validFiles]);
+    const uniqueFiles = validFiles.filter(
+      (newFile) =>
+        !files.some((existingFile) => existingFile.name === newFile.name),
+    );
+
+    setFiles([...files, ...uniqueFiles]);
   };
 
   // Remove a file
@@ -196,53 +204,84 @@ export default function DocumentUpload() {
     setFiles(files.filter((_, i) => i !== index));
   };
 
-  // Simulate file upload
-  const simulateUpload = async () => {
+const uploadDocuments = async () => {
+  try {
     setIsUploading(true);
     setUploadProgress(0);
 
-    // Simulate upload with progress
-    for (let i = 0; i <= 100; i += Math.random() * 30) {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      setUploadProgress(Math.min(i, 100));
-    }
+    const formData = new FormData();
 
-    setUploadProgress(100);
+    // FILES
+    files.forEach((file) => {
+      formData.append("files", file);
+    });
 
-    // Show success message after a short delay
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    // CATEGORY
+    formData.append("category", category);
 
-    const fileNames =
-      files.length === 1 ? files[0].name : `${files.length} files`;
-    setSuccessMessage(fileNames);
+    // NOTES
+    formData.append("notes", notes);
 
-    // Reset form
-    setTimeout(() => {
-      setFiles([]);
-      setCategory(categories[0]);
-      setMonth("April");
-      setNotes("");
-      setIsUploading(false);
-      setUploadProgress(0);
-    }, 2000);
-  };
+    // MONTH FORMAT => YYYY-MM
+    const monthNumber = String(months.indexOf(month) + 1).padStart(2, "0");
 
-  const handleUpload = (e) => {
-    e.preventDefault();
+    const currentYear = new Date().getFullYear();
 
-    if (files.length === 0) {
-      setErrorMessage("Please select at least one file to upload.");
-      return;
-    }
+    const formattedMonth = `${currentYear}-${monthNumber}`;
 
-    simulateUpload();
-  };
+    formData.append("documentMonth", formattedMonth);
+
+    const response = await API.post("/docs/upload", formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+
+      onUploadProgress: (progressEvent) => {
+        const percent = Math.round(
+          (progressEvent.loaded * 100) / progressEvent.total,
+        );
+
+        setUploadProgress(percent);
+      },
+    });
+
+    toast.success(response.data.message);
+
+    setSuccessMessage(response.data.message);
+
+    // RESET
+    setFiles([]);
+    setNotes("");
+    setUploadProgress(0);
+  } catch (error) {
+    console.log(error);
+
+    const message = error.response?.data?.message || "Upload failed";
+
+    setErrorMessage(message);
+
+    toast.error(message);
+  } finally {
+    setIsUploading(false);
+  }
+};
+
+const handleUpload = async (e) => {
+  e.preventDefault();
+
+  if (files.length === 0) {
+    setErrorMessage("Please select at least one file.");
+    return;
+  }
+
+  await uploadDocuments();
+};
 
   return (
-    <main className="bg-gradient-to-br from-slate-50 to-slate-100 min-h-screen py-12">
+    <main className="bg-gradient-to-br from-slate-50 to-slate-100  py-12">
       {/* Header Section */}
       <div className="mb-8">
-        <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto px-4 sm:px-6 lg:px-8">
           <div>
             <p className="text-sm font-semibold uppercase tracking-wider text-teal-600">
               📤 Document Management
@@ -259,7 +298,7 @@ export default function DocumentUpload() {
       </div>
 
       {/* Main Content */}
-      <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto px-4 sm:px-6 lg:px-8">
         {/* Messages */}
         <div className="mb-8 space-y-4">
           {successMessage && (
@@ -278,212 +317,180 @@ export default function DocumentUpload() {
 
         {/* Upload Form Card */}
         <div className="rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden">
-          <form onSubmit={handleUpload} className="space-y-6 p-6 sm:p-8">
-            {/* Category Selector */}
-            <div>
-              <label className="block text-sm font-semibold text-slate-900 mb-2">
-                Select Category <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 shadow-sm hover:border-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 transition"
-                required
-              >
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1 text-xs text-slate-500">
-                Select the category that best describes your documents.
-              </p>
-            </div>
-
-            {/* Month Selector */}
-            <div>
-              <label className="block text-sm font-semibold text-slate-900 mb-2">
-                Select Month <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={month}
-                onChange={(e) => setMonth(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 shadow-sm hover:border-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 transition"
-                required
-              >
-                {months.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1 text-xs text-slate-500">
-                Choose the month these documents are for.
-              </p>
-            </div>
-
-            {/* Notes Section */}
-            <div>
-              <label className="block text-sm font-semibold text-slate-900 mb-2">
-                Notes <span className="text-slate-400">(Optional)</span>
-              </label>
-              <textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Add any additional notes or context about these documents..."
-                rows="4"
-                className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 placeholder-slate-400 shadow-sm hover:border-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 transition resize-none"
-              />
-              <p className="mt-1 text-xs text-slate-500">
-                Maximum 500 characters
-              </p>
-            </div>
-
-            {/* File Upload Area */}
-            <div>
-              <label className="block text-sm font-semibold text-slate-900 mb-3">
-                Upload Files <span className="text-red-500">*</span>
-              </label>
-
-              {/* Drag & Drop Area */}
-              <div
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                className={`relative rounded-xl border-2 border-dashed transition-all ${
-                  isDragging
-                    ? "border-teal-500 bg-teal-50"
-                    : "border-slate-300 bg-slate-50 hover:border-slate-400"
-                }`}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  accept=".pdf,.jpg,.jpeg,.png"
-                  onChange={handleFileInputChange}
-                  className="hidden"
-                  disabled={isUploading}
-                />
-
-                <div
-                  onClick={() => fileInputRef.current?.click()}
-                  className="cursor-pointer p-8 sm:p-12 text-center"
-                >
-                  <div className="flex justify-center mb-4">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-teal-100">
-                      <Upload size={32} className="text-teal-600" />
-                    </div>
-                  </div>
-
-                  <h3 className="text-lg font-semibold text-slate-900 mb-1">
-                    Drag and drop your files here
-                  </h3>
-                  <p className="text-sm text-slate-600 mb-4">
-                    or click to browse from your computer
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Supported formats: PDF, JPG, JPEG, PNG (Max 10 files, 10MB
-                    each)
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* File Preview List */}
-            {files.length > 0 && (
+          <form onSubmit={handleUpload} className="grid grid-cols-2 gap-7 p-6 sm:p-8">
+            <div className="space-y-6">
+              {/* Category Selector */}
               <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-sm font-semibold text-slate-900">
-                    Selected Files ({files.length}/10)
-                  </h4>
-                  <button
-                    type="button"
-                    onClick={() => setFiles([])}
-                    className="text-xs font-medium text-red-600 hover:text-red-700 transition"
-                  >
-                    Clear All
-                  </button>
-                </div>
-                <div className="space-y-2">
-                  {files.map((file, index) => (
-                    <FilePreviewItem
-                      key={`${file.name}-${index}`}
-                      file={file}
-                      onRemove={() => removeFile(index)}
-                    />
+                <label className="block text-sm font-semibold text-slate-900 mb-2">
+                  Select Category <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 shadow-sm hover:border-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 transition"
+                  required
+                >
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
                   ))}
-                </div>
-                <div className="mt-4 rounded-lg bg-slate-50 border border-slate-200 p-3">
-                  <p className="text-xs text-slate-600">
-                    <span className="font-semibold">Total size:</span>{" "}
-                    {formatFileSize(
-                      files.reduce((sum, file) => sum + file.size, 0),
-                    )}
-                  </p>
+                </select>
+                <p className="mt-1 text-xs text-slate-500">
+                  Select the category that best describes your documents.
+                </p>
+              </div>
+
+              {/* Month Selector */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-900 mb-2">
+                  Select Month <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={month}
+                  onChange={(e) => setMonth(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 shadow-sm hover:border-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 transition"
+                  required
+                >
+                  {months.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-slate-500">
+                  Choose the month these documents are for.
+                </p>
+              </div>
+
+              {/* Notes Section */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-900 mb-2">
+                  Notes <span className="text-slate-400">(Optional)</span>
+                </label>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Add any additional notes or context about these documents..."
+                  rows="4"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 placeholder-slate-400 shadow-sm hover:border-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 transition resize-none"
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  Maximum 500 characters
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              {/* File Upload Area */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-900 mb-3">
+                  Upload Files <span className="text-red-500">*</span>
+                </label>
+
+                {/* Drag & Drop Area */}
+                <div
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  className={`relative rounded-xl border-2 border-dashed transition-all ${
+                    isDragging
+                      ? "border-teal-500 bg-teal-50"
+                      : "border-slate-300 bg-slate-50 hover:border-slate-400"
+                  }`}
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    onChange={handleFileInputChange}
+                    className="hidden"
+                    disabled={isUploading}
+                  />
+
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="cursor-pointer p-8 sm:p-12 text-center"
+                  >
+                    <div className="flex justify-center mb-4">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-teal-100">
+                        <Upload size={32} className="text-teal-600" />
+                      </div>
+                    </div>
+
+                    <h3 className="text-lg font-semibold text-slate-900 mb-1">
+                      Drag and drop your files here
+                    </h3>
+                    <p className="text-sm text-slate-600 mb-4">
+                      or click to browse from your computer
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Supported formats: PDF, JPG, JPEG, PNG (Max 10 files, 10MB
+                      each)
+                    </p>
+                  </div>
                 </div>
               </div>
-            )}
 
-            {/* Upload Progress */}
-            {isUploading && <ProgressBar progress={uploadProgress} />}
-
-            {/* Upload Button */}
-            <button
-              type="submit"
-              disabled={files.length === 0 || isUploading}
-              className="w-full rounded-lg bg-gradient-to-r from-teal-600 to-teal-700 px-6 py-3 text-center font-semibold text-white shadow-sm hover:from-teal-700 hover:to-teal-800 disabled:from-slate-400 disabled:to-slate-400 disabled:cursor-not-allowed transition-all"
-            >
-              {isUploading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
-                  Uploading...
-                </span>
-              ) : (
-                <span className="flex items-center justify-center gap-2">
-                  <Upload size={18} />
-                  Upload Documents
-                </span>
+              {/* File Preview List */}
+              {files.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="text-sm font-semibold text-slate-900">
+                      Selected Files ({files.length}/10)
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setFiles([])}
+                      className="text-xs font-medium text-red-600 hover:text-red-700 transition"
+                    >
+                      Clear All
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    {files.map((file, index) => (
+                      <FilePreviewItem
+                        key={`${file.name}-${index}`}
+                        file={file}
+                        onRemove={() => removeFile(index)}
+                      />
+                    ))}
+                  </div>
+                  <div className="mt-4 rounded-lg bg-slate-50 border border-slate-200 p-3">
+                    <p className="text-xs text-slate-600">
+                      <span className="font-semibold">Total size:</span>{" "}
+                      {formatFileSize(
+                        files.reduce((sum, file) => sum + file.size, 0),
+                      )}
+                    </p>
+                  </div>
+                </div>
               )}
-            </button>
 
-            {/* Helper Text */}
-            <div className="rounded-lg bg-blue-50 border border-blue-200 p-4">
-              <p className="text-xs text-blue-800">
-                <span className="font-semibold">💡 Tip:</span> You can upload up
-                to 10 files at once. Each file should not exceed 10MB. We
-                support PDF, JPG, JPEG, and PNG formats.
-              </p>
+              {/* Upload Progress */}
+              {isUploading && <ProgressBar progress={uploadProgress} />}
+
+              {/* Upload Button */}
+              <button
+                type="submit"
+                disabled={files.length === 0 || isUploading}
+                className="w-full rounded-lg bg-gradient-to-r from-teal-600 to-teal-700 px-6 py-3 text-center font-semibold text-white shadow-sm hover:from-teal-700 hover:to-teal-800 disabled:from-slate-400 disabled:to-slate-400 disabled:cursor-not-allowed transition-all"
+              >
+                {isUploading ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+                    Uploading...
+                  </span>
+                ) : (
+                  <span className="flex items-center justify-center gap-2">
+                    <Upload size={18} />
+                    Upload Documents
+                  </span>
+                )}
+              </button>
             </div>
           </form>
-        </div>
-
-        {/* Info Section */}
-        <div className="mt-8 grid gap-4 md:grid-cols-2">
-          <div className="rounded-lg bg-white border border-slate-100 p-6 shadow-sm">
-            <h3 className="font-semibold text-slate-900 mb-2">
-              📋 Document Types
-            </h3>
-            <ul className="text-sm text-slate-600 space-y-1">
-              <li>• GST Returns (GSTR-1, GSTR-3B)</li>
-              <li>• ITR Forms</li>
-              <li>• Bank Statements</li>
-              <li>• Invoice & Registers</li>
-            </ul>
-          </div>
-
-          <div className="rounded-lg bg-white border border-slate-100 p-6 shadow-sm">
-            <h3 className="font-semibold text-slate-900 mb-2">
-              ✓ Best Practices
-            </h3>
-            <ul className="text-sm text-slate-600 space-y-1">
-              <li>• Use clear file names</li>
-              <li>• Organize by month</li>
-              <li>• Add notes for context</li>
-              <li>• Keep documents updated</li>
-            </ul>
-          </div>
         </div>
       </div>
     </main>

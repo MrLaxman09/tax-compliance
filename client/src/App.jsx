@@ -12,6 +12,7 @@ import PrivacyPolicy from "./pages/PrivacyPolicy";
 import Register from "./pages/Register";
 import TermsOfUse from "./pages/TermsOfUse";
 import Cunsultaion from "./components/home/Cunsultaion";
+import ChatPanel from "./pages/ChatPanel";
 
 function GuestRoute({ children }) {
   const { isAuthenticated, user } = useAuth();
@@ -32,6 +33,7 @@ function App() {
         <Navbar />
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/chat" element={<ChatPanel />} />
           <Route path="/cunsultaion-form" element={<Cunsultaion />} />
           <Route
             path="/login"

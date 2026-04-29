@@ -8,6 +8,7 @@ const {
   updateDocumentStatus,
   getDashboardStats,
   deleteDocument,
+  getClientDashboard,
 } = require('../controllers/documentController');
 
 const router = express.Router();
@@ -23,6 +24,11 @@ router.post(
 );
 router.get('/', protect, getUserDocuments);
 router.get('/my-documents', protect, getUserDocuments);
+router.get(
+  "/client/dashboard",
+  protect,
+  getClientDashboard
+);
 router.get('/all', protect, adminOnly, getAllDocuments);
 router.get('/stats', protect, adminOnly, getDashboardStats);
 router.get('/admin/all', protect, adminOnly, getAllDocuments);
